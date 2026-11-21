@@ -18,7 +18,6 @@ export BUN_INSTALL="$HOME/.bun"
 typeset -U path  # Ensure unique entries
 path=(
     $HOME/.local/bin
-    $HOME/.cargo/bin
     /opt/homebrew/bin(N)  # N flag: only add if exists
     /usr/local/go/bin
     $path

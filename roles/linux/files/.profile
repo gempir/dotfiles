@@ -9,10 +9,7 @@ export GTK_THEME=Adwaita:dark
 export QT_STYLE_OVERRIDE=adwaita
 
 export PATH=$PATH:/usr/local/go/bin
-export PATH="$HOME/.cargo/bin:$PATH"
-export PATH="$HOME/.local/bin:$PATH"
 
 export ELECTRON_OZONE_PLATFORM_HINT=auto
 
 . "$HOME/.local/bin/env"
-
