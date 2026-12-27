@@ -1,0 +1,23 @@
+# Optional macOS packages managed via `dot packages install`
+# Note: chezmoi and Bitwarden CLI (bw) are installed cross-platform by ./bootstrap.sh
+# into ~/.local/bin — they are intentionally not managed via Homebrew.
+# Installed with `brew bundle --no-upgrade` so syncing never upgrades everything unexpectedly.
+
+# Core CLI tools
+brew "git"
+brew "git-lfs"
+brew "jq"
+brew "ripgrep"
+brew "tmux"
+brew "tree"
+brew "btop"
+brew "ncdu"
+brew "watch"
+brew "wget"
+brew "ffmpeg"
+brew "uv"
+brew "node"
+
+# Apps
+cask "ghostty"
+cask "zed"

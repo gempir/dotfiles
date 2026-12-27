@@ -1,0 +1,103 @@
+# XDG Base Directory specification
+export XDG_CONFIG_HOME="$HOME/.config"
+export XDG_DATA_HOME="$HOME/.local/share"
+export XDG_CACHE_HOME="$HOME/.cache"
+
+# Editor and terminal
+export EDITOR="nano"
+export TERM="xterm-256color"
+
+{{- if eq .chezmoi.os "linux" }}
+
+# Display/theme settings
+export WINIT_HIDPI_FACTOR=1
+export GTK_THEME=Adwaita:dark
+export QT_STYLE_OVERRIDE=adwaita
+{{- end }}
+
+export BUN_INSTALL="$HOME/.bun"
+
+# PATH: Build it once efficiently
+typeset -U path  # Ensure unique entries
+path=(
+    $HOME/.local/bin
+    {{ .chezmoi.workingTree }}/bin(N)
+    /opt/homebrew/bin(N)
+    /opt/homebrew/sbin(N)
+    /usr/local/go/bin(N)
+    $path
+    $BUN_INSTALL/bin(N)
+)
+
+source "$XDG_CONFIG_HOME/zsh/git.sh"
+
+# Prompt
+PROMPT='%F{cyan}%B%1~%f $(git_prompt) %F{green}➜%f%b '
+
+# Autocompletion (cached, regenerate once per day)
+autoload -Uz compinit
+if [[ -n ${ZDOTDIR:-$HOME}/.zcompdump(#qN.mh+24) ]]; then
+    compinit
+else
+    compinit -C
+fi
+
+zstyle ':completion:*:*' ignored-patterns '*ORIG_HEAD'
+
+# SSH hosts completion
+if [[ -f ~/.ssh/config ]]; then
+    zstyle ':completion:*:(ssh|scp|sftp):*' hosts $(awk '/^Host [^*]/ {print $2}' ~/.ssh/config ~/.ssh/config.d/* 2>/dev/null)
+fi
+
+# Bun completions
+[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
+
+# Source additional environment files
+[[ -f "$HOME/.profile" ]] && . "$HOME/.profile"
+[[ -f "$HOME/.local/bin/env" ]] && . "$HOME/.local/bin/env"
+
+{{- if eq .profile "work" }}
+
+# Work-specific settings
+export MOEBEL_CODE="$HOME/dev/furniture"
+[[ -f "$MOEBEL_CODE/envy/misc/zshrc" ]] && . "$MOEBEL_CODE/envy/misc/zshrc"
+{{- end }}
+
+export RUN_GITHOOKS=false
+
+# Aliases
+alias ls="ls -l"
+alias initsubmodules="git submodule update --init --recursive"
+alias tm="tmux attach || tmux"
+alias tmn="tmux new"
+alias ktm="killall -9 tmux"
+alias dev="cd ~/dev"
+alias dcom="docker compose"
+alias doc="docker compose"
+alias yssh='if [ "$(readlink ~/.ssh/id_ed25519_sk)" = "$HOME/.ssh/id_ed25519_sk_backup" ]; then ln -sf ~/.ssh/id_ed25519_sk_primary ~/.ssh/id_ed25519_sk && ln -sf ~/.ssh/id_ed25519_sk_primary.pub ~/.ssh/id_ed25519_sk.pub && echo primary; else ln -sf ~/.ssh/id_ed25519_sk_backup ~/.ssh/id_ed25519_sk && ln -sf ~/.ssh/id_ed25519_sk_backup.pub ~/.ssh/id_ed25519_sk.pub && echo backup; fi'
+{{- if eq .chezmoi.os "darwin" }}
+alias drink="brew update && brew upgrade && brew cleanup"
+{{- end }}
+alias pn="pnpm"
+(( ${+aliases[gjca]} )) || alias gjca='git add -A && gc'
+{{- if eq .chezmoi.os "linux" }}
+
+alias bambu="__GLX_VENDOR_LIBRARY_NAME=mesa __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_amber.json bambu-studio"
+{{- end }}
+
+# Keybindings
+bindkey -e  # Emacs mode
+bindkey "^[[1;5C" forward-word    # Ctrl+Right
+bindkey "^[[1;5D" backward-word   # Ctrl+Left
+
+# Terraform completion
+if command -v terraform &> /dev/null; then
+    autoload -U +X bashcompinit && bashcompinit
+    complete -o nospace -C "$(command -v terraform)" terraform
+fi
+
+# Bitwarden-managed secrets (if synced on this machine)
+[[ -f "$XDG_CONFIG_HOME/zsh/secrets.zsh" ]] && source "$XDG_CONFIG_HOME/zsh/secrets.zsh"
+
+# Unmanaged machine-local overrides (never tracked by dotfiles)
+[[ -f "$XDG_CONFIG_HOME/zsh/local.zsh" ]] && source "$XDG_CONFIG_HOME/zsh/local.zsh"

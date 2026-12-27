@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Chezmoi modify_ script for ~/.ssh/config.
+
+Preserves machine-local SSH config (such as OrbStack's Include line or local
+hosts) while guaranteeing `Include ~/.ssh/config.d/*` is present before any
+Host/Match block so included hosts apply globally.
+"""
+
+import re
+import sys
+
+INCLUDE_LINE = "Include ~/.ssh/config.d/*"
+INCLUDE_RE = re.compile(r"^\s*Include\s+~/.ssh/config\.d/\*\s*$")
+BLOCK_RE = re.compile(r"^\s*(Host|Match)\s+", re.IGNORECASE)
+
+
+def main() -> None:
+    content = sys.stdin.read()
+    lines = content.splitlines(keepends=True)
+
+    if any(INCLUDE_RE.match(line) for line in lines):
+        sys.stdout.write(content)
+        return
+
+    if not content.strip():
+        sys.stdout.write(f"{INCLUDE_LINE}\n")
+        return
+
+    insert_at = None
+    for idx, line in enumerate(lines):
+        if BLOCK_RE.match(line):
+            insert_at = idx
+            break
+
+    if insert_at is None:
+        if not content.endswith("\n"):
+            content += "\n"
+        if not content.endswith("\n\n"):
+            content += "\n"
+        sys.stdout.write(f"{content}{INCLUDE_LINE}\n")
+        return
+
+    before = "".join(lines[:insert_at])
+    after = "".join(lines[insert_at:])
+    prefix = ""
+    if before and not before.endswith("\n"):
+        prefix = "\n"
+    sys.stdout.write(f"{before}{prefix}{INCLUDE_LINE}\n\n{after}")
+
+
+if __name__ == "__main__":
+    main()

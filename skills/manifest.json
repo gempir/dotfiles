@@ -1,0 +1,38 @@
+{
+  "agents": [
+    "antigravity-cli",
+    "claude-code",
+    "codex",
+    "cursor",
+    "gemini-cli",
+    "opencode",
+    "pi",
+    "zed"
+  ],
+  "skills": [
+    {
+      "name": "apple-design",
+      "source": "emilkowalski/skills"
+    },
+    {
+      "name": "council",
+      "source": "warpdotdev/common-skills"
+    },
+    {
+      "name": "decisions",
+      "source": "gempir/skills"
+    },
+    {
+      "name": "find-skills",
+      "source": "vercel-labs/skills"
+    },
+    {
+      "name": "sol-loop",
+      "source": "t3dotgg/tstack"
+    },
+    {
+      "name": "untangle-codebase",
+      "source": "caldoai/skills"
+    }
+  ]
+}

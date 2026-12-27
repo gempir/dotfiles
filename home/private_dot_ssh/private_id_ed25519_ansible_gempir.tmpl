@@ -1,0 +1,5 @@
+{{- $item := bitwarden "item" "dotfiles/ssh-ansible-gempir" -}}
+{{- $notes := trim (default "" (index $item "notes")) -}}
+{{- if $notes -}}
+{{ $notes }}
+{{ end -}}

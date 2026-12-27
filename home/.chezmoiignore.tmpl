@@ -1,0 +1,48 @@
+# Machine-scoped ignores so each OS and profile only receives what belongs on it.
+
+# --- OS-specific files ---
+{{- if ne .chezmoi.os "darwin" }}
+.hushlogin
+.local/bin/cleanup-wallpapers
+Library/
+{{- end }}
+
+{{- if ne .chezmoi.os "linux" }}
+.profile
+.config/gtk-3.0/
+.config/wallpaper.jpg
+.local/share/fonts/
+.local/share/chatterino/
+{{- end }}
+
+{{- if ne .chezmoi.os "windows" }}
+AppData/
+{{- else }}
+# Windows currently only manages cross-platform app configs (e.g. Chatterino)
+.zshrc
+.vimrc
+.vim/
+.tmux.conf
+.ssh/
+.local/
+.config/ghostty/
+.config/streamlink/
+.config/zsh/
+{{- end }}
+
+# --- Profile-specific files ---
+{{- if ne .profile "work" }}
+.gitconfig-check24
+{{- end }}
+
+{{- if not .apps.chatterino }}
+Library/Application Support/chatterino/
+.local/share/chatterino/
+AppData/Roaming/Chatterino2/
+{{- end }}
+
+# --- Bitwarden-backed secrets (opt-in per machine so everyday diffs stay offline & instant) ---
+{{- if not .secrets.bitwarden }}
+.ssh/id_ed25519_ansible_gempir
+.config/zsh/secrets.zsh
+{{- end }}

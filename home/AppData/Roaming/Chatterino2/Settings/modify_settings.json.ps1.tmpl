@@ -1,0 +1,7 @@
+$script = "{{ joinPath .chezmoi.workingTree "apps/chatterino/sync.py" }}"
+$inputData = [Console]::In.ReadToEnd()
+if (Get-Command py -ErrorAction SilentlyContinue) {
+    $inputData | & py -3 $script apply
+} else {
+    $inputData | & python $script apply
+}

@@ -1,36 +1,57 @@
-# macOS
+# Dotfiles
 
-More: https://github.com/kevinSuttle/macOS-Defaults
+Personal settings, agent skills, Bitwarden-backed secrets, machine setup, and the `scarif` media server — cleanly separated, with **two everyday commands** so there is nothing to memorize.
 
-Disable input source on cursor
+## Everyday Workflow
 
+```sh
+# Pull & apply everything (handles Bitwarden login/unlock, missing vault items, dotfiles, and agent skills automatically)
+dot apply
+
+# Preview before applying (use --no-secrets or --no-skills to skip either)
+dot diff
+
+# Save app-side edits (Zed, Ghostty, Chatterino) and newly installed agent skills back to Git
+dot capture
+git diff
 ```
-sudo defaults write /Library/Preferences/FeatureFlags/Domain/UIKit.plist redesigned_text_cursor -dict-add Enabled -bool NO
 
-# Revert
-sudo defaults delete /Library/Preferences/FeatureFlags/Domain/UIKit.plist redesigned_text_cursor
+## Fresh Machine (macOS, Linux, Windows — No Homebrew Required)
+
+```sh
+# macOS / Linux (local clone)
+./bootstrap.sh
+
+# macOS / Linux (fresh machine)
+curl -fsSL https://raw.githubusercontent.com/gempir/dotfiles/main/bootstrap.sh | bash
+
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/gempir/dotfiles/main/bootstrap.ps1 | iex
 ```
 
-# Window SSH Setup
+`bootstrap` installs `chezmoi` + the native-arch Bitwarden CLI (`bw`) into `~/.local/bin`, picks your machine profile, logs you into Bitwarden if enabled, creates any missing `dotfiles/*` Secure Notes automatically, previews the diff, and applies dotfiles + agent skills.
 
+## Separate, Explicit Operations
+
+```sh
+dot packages install           # install missing Homebrew/Linux packages (never auto-upgrades)
+dot system macos --dry-run     # preview macOS defaults before applying
+dot media --check              # dry-run scarif media server Ansible playbook
+dot doctor                     # check tools, config, and broken symlinks
 ```
-Get-WindowsCapability -Name OpenSSH.Server* -Online |
-    Add-WindowsCapability -Online
-Set-Service -Name sshd -StartupType Automatic -Status Running
 
-if (!(Get-NetFirewallRule -Name "OpenSSH-Server-In-TCP" -ErrorAction SilentlyContinue | Select-Object Name, Enabled)) {
-    Write-Output "Firewall Rule 'OpenSSH-Server-In-TCP' does not exist, creating it..."
-    New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22
-} else {
-    Write-Output "Firewall rule 'OpenSSH-Server-In-TCP' has been created and exists."
-}
+## Layout
 
-$shellParams = @{
-    Path         = 'HKLM:\SOFTWARE\OpenSSH'
-    Name         = 'DefaultShell'
-    Value        = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
-    PropertyType = 'String'
-    Force        = $true
-}
-New-ItemProperty @shellParams
-```
+| Path | Responsibility |
+|---|---|
+| `bootstrap.sh` / `bootstrap.ps1` | Cross-platform bootstrap (macOS, Linux, Windows) into `~/.local/bin` |
+| `bin/dot` | Single entry point (`apply`, `diff`, `capture`, `packages`, `system`, `media`) |
+| `home/` | Personal dotfiles managed by [chezmoi](https://chezmoi.io/) (via `.chezmoiroot`) |
+| `apps/chatterino/` | Allowlist adapter for Chatterino preferences (never touches `accounts` or window state) |
+| `skills/` | Declarative agent skills manifest (`manifest.json`) synced via `npx skills` |
+| `secrets/` | Bitwarden CLI (`bw`) schema & auto-login/unlock helper |
+| `packages/` | Explicit install-only software lists (`Brewfile`, `Brewfile.work`, `linux.txt`) |
+| `system/` | Deliberate OS-level preferences (`system/macos/defaults.sh`, `system/linux/setup.sh`) |
+| `server/media/` | Isolated Ansible stack for the `scarif` media server |
+
+More details: [`docs/bootstrap.md`](docs/bootstrap.md), [`secrets/README.md`](secrets/README.md), [`skills/README.md`](skills/README.md).

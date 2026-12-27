@@ -1,0 +1,17 @@
+{
+  "description": "Explicit allowlist of Chatterino settings.json dotted key paths owned by dotfiles. Everything else (accounts, popup window geometry, installed version, local state) stays owned by Chatterino.",
+  "allowedKeys": [
+    "appearance.currentFontFamily",
+    "appearance.currentFontSize",
+    "appearance.messages",
+    "appearance.showEmptyInputBox",
+    "appearance.showTabCloseButton",
+    "appearance.thumbnailSize",
+    "appearance.thumbnailSizeStream",
+    "emotes",
+    "filtering",
+    "hotkeys",
+    "links",
+    "misc.lockNotebookLayout"
+  ]
+}
