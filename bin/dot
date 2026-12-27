@@ -152,6 +152,24 @@ cmd_capture() {
     git -C "$REPO_ROOT" status --short
 }
 
+cmd_init() {
+    require_chezmoi
+    local args=(--source "$REPO_ROOT")
+    local has_prompt_flag="0"
+    for arg in "$@"; do
+        case "$arg" in
+            --prompt|--prompt=*|--promptDefaults|--promptDefaults=*) has_prompt_flag="1" ;;
+        esac
+    done
+    if [[ "$has_prompt_flag" == "0" && -t 0 ]]; then
+        args+=(--prompt)
+    fi
+    chezmoi init "${args[@]}" "$@"
+    echo ""
+    echo "Saved ~/.config/chezmoi/chezmoi.toml:"
+    cat "$HOME/.config/chezmoi/chezmoi.toml"
+}
+
 CMD="${1:-}"
 shift || true
 case "$CMD" in
@@ -159,7 +177,7 @@ case "$CMD" in
     diff)    cmd_diff "$@" ;;
     status)  cmd_status ;;
     capture) cmd_capture ;;
-    init)    require_chezmoi; chezmoi init --source "$REPO_ROOT" "$@" ;;
+    init)    cmd_init "$@" ;;
     skills)  python3 "$REPO_ROOT/skills/sync.py" "$@" ;;
     secrets) "$REPO_ROOT/secrets/bw-helper.sh" "$@" ;;
     macos)   "$REPO_ROOT/system/macos/defaults.sh" "$@" ;;
