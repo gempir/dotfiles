@@ -41,7 +41,7 @@ Session caching uses macOS Keychain / Linux `secret-tool` (default TTL 7 days vi
 |---|---|
 | `bootstrap.sh` | Standalone macOS/Linux installer (`chezmoi` + `bw` into `~/.local/bin`) |
 | `bin/dot` | Global CLI (`~/.local/bin/dot`) |
-| `home/` | Managed dotfiles (`.chezmoiroot`), including `home/docker/` for the `media` profile |
+| `home/` | Managed dotfiles (`.chezmoiroot`), including global `~/.agents/AGENTS.md` (symlinked to Claude, Codex, OpenCode, Gemini, Pi) and `home/docker/` for `media` |
 | `apps/chatterino/` | Allowlist adapter for Chatterino preferences (accounts & default hotkeys stay local) |
 | `skills/` | Declarative agent skills manifest (`manifest.json`) synced via `npx skills` |
 | `secrets/bw-helper.sh` | Bitwarden auto-login/unlock + OS Keychain session cache |

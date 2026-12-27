@@ -17,6 +17,15 @@ Library/
 docker/
 {{- end }}
 
+{{- if not (or (eq .profile "personal") (eq .profile "work")) }}
+.agents/
+.claude/
+.codex/
+.config/opencode/
+.gemini/
+.pi/
+{{- end }}
+
 {{- if not .apps.chatterino }}
 Library/Application Support/chatterino/
 .local/share/chatterino/

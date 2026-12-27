@@ -144,6 +144,7 @@ PY
 
 cmd_capture() {
     require_chezmoi
+    chezmoi --source "$REPO_ROOT" re-add "$HOME/.agents/AGENTS.md" 2>/dev/null || true
     chezmoi --source "$REPO_ROOT" re-add "$HOME/.config/zed/settings.json" 2>/dev/null || true
     chezmoi --source "$REPO_ROOT" re-add "$HOME/.config/ghostty/config" 2>/dev/null || true
     python3 "$REPO_ROOT/apps/chatterino/sync.py" capture 2>/dev/null || true
