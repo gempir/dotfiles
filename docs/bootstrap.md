@@ -41,18 +41,9 @@ On Windows, only Windows-relevant configs (such as Chatterino2 under `%APPDATA%\
 
 `bootstrap.sh` symlinks `~/.local/bin/dot`, so `dot` works from anywhere immediately.
 
-## 3. Set Up Bitwarden Secrets
+## 3. Bitwarden Secrets
 
-```sh
-bw login
-dot secrets bootstrap       # creates empty Secure Note placeholders if missing
-dot secrets status          # verify login + expected items
-dot secrets migrate-vault   # optional: migrate legacy Ansible Vault secrets
-dot secrets diff
-dot secrets apply
-```
-
-See [`secrets/README.md`](../secrets/README.md) for the exact item and field names.
+If you enabled Bitwarden secrets during `bootstrap`, `dot apply` automatically handles `bw login`, OS Keychain session caching (7-day TTL), and creating any missing `dotfiles/*` Secure Notes. See [`secrets/README.md`](../secrets/README.md) for item/field details, or run `dot secrets lock` to clear the cached session.
 
 ## 4. Sync Agent Skills
 

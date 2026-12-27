@@ -10,15 +10,12 @@ case ":$PATH:" in
 esac
 
 MODE="run"
-USE_BITWARDEN="${USE_BITWARDEN:-1}"
 EXTRA_ARGS=()
 
 for arg in "$@"; do
     case "$arg" in
         --check)        EXTRA_ARGS+=(--check --diff) ;;
         --install-only) MODE="install" ;;
-        --legacy-vault) USE_BITWARDEN="0" ;;
-        --bitwarden)    USE_BITWARDEN="1" ;;
         -h|--help)
             cat <<'EOF'
 Usage: server/media/run.sh [options] [ansible-playbook args...]
@@ -26,8 +23,9 @@ Usage: server/media/run.sh [options] [ansible-playbook args...]
 Options:
   --check         Dry-run with diff
   --install-only  Only install Ansible venv & Galaxy collections
-  --bitwarden     Load media-server secrets from Bitwarden CLI (default)
-  --legacy-vault  Use legacy Ansible Vault password file instead of Bitwarden
+
+Secrets are loaded at runtime from Bitwarden CLI (dotfiles/media-server and
+dotfiles/ssh-ansible-gempir) via secrets/bw-helper.sh.
 EOF
             exit 0
             ;;
@@ -64,20 +62,18 @@ cleanup() {
 }
 trap cleanup EXIT
 
+if ! command -v bw >/dev/null 2>&1; then
+    echo "Error: Bitwarden CLI ('bw') is not installed. Run '../../bootstrap.sh' first." >&2
+    exit 1
+fi
+
+BW_EXPORT="$("$SCRIPT_DIR/../../secrets/bw-helper.sh" ensure-ready)"
+[[ -n "$BW_EXPORT" ]] && eval "$BW_EXPORT"
+
 ANSIBLE_FLAGS=()
-
-if [[ "$USE_BITWARDEN" == "1" ]]; then
-    if ! command -v bw >/dev/null 2>&1; then
-        echo "Error: Bitwarden CLI ('bw') is not installed. Pass --legacy-vault to use Ansible Vault instead." >&2
-        exit 1
-    fi
-
-    BW_EXPORT="$("$SCRIPT_DIR/../../secrets/bw-helper.sh" ensure-ready)"
-    [[ -n "$BW_EXPORT" ]] && eval "$BW_EXPORT"
-
-    umask 077
-    TMP_VARS="$(mktemp)"
-    bw get item "dotfiles/media-server" | python3 -c '
+umask 077
+TMP_VARS="$(mktemp)"
+bw get item "dotfiles/media-server" | python3 -c '
 import json, sys
 item = json.load(sys.stdin)
 out = {}
@@ -88,27 +84,17 @@ for field in item.get("fields") or []:
         out[name] = value
 json.dump(out, sys.stdout)
 ' > "$TMP_VARS"
-    ANSIBLE_FLAGS+=(-e "@$TMP_VARS")
+ANSIBLE_FLAGS+=(-e "@$TMP_VARS")
 
-    if [[ ! -f "$HOME/.ssh/id_ed25519_ansible_gempir" ]]; then
-        TMP_KEY="$(mktemp)"
-        bw get item "dotfiles/ssh-ansible-gempir" | python3 -c '
+if [[ ! -f "$HOME/.ssh/id_ed25519_ansible_gempir" ]]; then
+    TMP_KEY="$(mktemp)"
+    bw get item "dotfiles/ssh-ansible-gempir" | python3 -c '
 import json, sys
 item = json.load(sys.stdin)
 sys.stdout.write((item.get("notes") or "").strip() + "\n")
 ' > "$TMP_KEY"
-        chmod 600 "$TMP_KEY"
-        ANSIBLE_FLAGS+=(-e "ansible_ssh_private_key_file=$TMP_KEY")
-    fi
-else
-    ANSIBLE_FLAGS+=(-e "@vars/vault.legacy.yml")
-    if [[ -f ".vaultpass" ]]; then
-        ANSIBLE_FLAGS+=(--vault-password-file .vaultpass)
-    elif [[ -f "../../.vaultpass" ]]; then
-        ANSIBLE_FLAGS+=(--vault-password-file ../../.vaultpass)
-    else
-        ANSIBLE_FLAGS+=(--ask-vault-pass)
-    fi
+    chmod 600 "$TMP_KEY"
+    ANSIBLE_FLAGS+=(-e "ansible_ssh_private_key_file=$TMP_KEY")
 fi
 
 .venv/bin/ansible-playbook playbook.yml ${ANSIBLE_FLAGS[@]+"${ANSIBLE_FLAGS[@]}"} ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}

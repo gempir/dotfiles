@@ -287,59 +287,6 @@ cmd_chezmoi_secrets() {
         "$action" "${SECRET_TARGETS[@]}"
 }
 
-cmd_migrate_vault() {
-    ensure_unlocked
-    ensure_items_exist 1
-
-    local media_dir="$REPO_ROOT/server/media"
-    local vault_ssh="$media_dir/files/ssh/id_ed25519_ansible_gempir.vault"
-    local vault_vars="$media_dir/vars/vault.legacy.yml"
-    local ansible_vault_bin="ansible-vault"
-
-    if [[ -x "$media_dir/.venv/bin/ansible-vault" ]]; then
-        ansible_vault_bin="$media_dir/.venv/bin/ansible-vault"
-    elif ! command -v ansible-vault >/dev/null 2>&1; then
-        echo "Error: ansible-vault not found. Run 'server/media/run.sh --install-only' or install ansible first." >&2
-        exit 1
-    fi
-
-    local vault_args=()
-    if [[ -f "$media_dir/.vaultpass" ]]; then
-        vault_args+=(--vault-password-file "$media_dir/.vaultpass")
-    elif [[ -f "$REPO_ROOT/.vaultpass" ]]; then
-        vault_args+=(--vault-password-file "$REPO_ROOT/.vaultpass")
-    else
-        vault_args+=(--ask-vault-pass)
-    fi
-
-    if [[ -f "$vault_ssh" ]]; then
-        local existing_notes
-        existing_notes="$(bw get item "dotfiles/ssh-ansible-gempir" | python3 -c 'import json,sys; print((json.load(sys.stdin).get("notes") or "").strip())')"
-        if [[ -n "$existing_notes" ]]; then
-            echo "[skip] Bitwarden item 'dotfiles/ssh-ansible-gempir' already has notes populated."
-        else
-            echo "Decrypting SSH key from $vault_ssh..."
-            local key_content item_id updated
-            key_content="$("$ansible_vault_bin" view "${vault_args[@]}" "$vault_ssh")"
-            item_id="$(bw get item "dotfiles/ssh-ansible-gempir" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
-            updated="$(bw get item "$item_id" | KEY_CONTENT="$key_content" python3 -c '
-import base64, json, os, sys
-item = json.load(sys.stdin)
-item["notes"] = os.environ["KEY_CONTENT"]
-print(base64.b64encode(json.dumps(item).encode()).decode())
-')"
-            bw edit item "$item_id" "$updated" >/dev/null
-            echo "[migrated] dotfiles/ssh-ansible-gempir -> Bitwarden"
-        fi
-    fi
-
-    if [[ -f "$vault_vars" ]]; then
-        echo "Note: '$vault_vars' uses inline !vault strings."
-        echo "Add email_user, email_password, cf_tunnel_token, mcp_obsidian_api_key"
-        echo "as Hidden Custom Fields on Bitwarden item 'dotfiles/media-server'."
-    fi
-}
-
 usage() {
     cat <<'EOF'
 Usage: bw-helper.sh <command>
@@ -352,7 +299,6 @@ Commands:
   bootstrap      Create empty Secure Note placeholders for missing dotfiles/* items
   diff           Preview Bitwarden-backed dotfiles
   apply          Sync Bitwarden-backed dotfiles (SSH key + shell secrets)
-  migrate-vault  Assist migrating legacy Ansible Vault secrets into Bitwarden
 EOF
 }
 
@@ -365,7 +311,6 @@ case "${1:-}" in
     bootstrap)     cmd_bootstrap ;;
     diff)          cmd_chezmoi_secrets diff ;;
     apply)         cmd_chezmoi_secrets apply ;;
-    migrate-vault) cmd_migrate_vault ;;
     -h|--help|"")  usage ;;
     *)
         echo "Unknown secrets command: $1" >&2

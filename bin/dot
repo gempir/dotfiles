@@ -322,7 +322,7 @@ Setup & utilities:
   re-add [paths...]                    Import edited live dotfiles back into the repo
   status                               Show chezmoi status and git status
   skills <subcmd>                      Agent skills (status | sync | capture | check | update)
-  secrets <subcmd>                     Bitwarden secrets (status | unlock | lock | diff | apply | migrate-vault)
+  secrets <subcmd>                     Bitwarden secrets (status | unlock | lock | diff | apply)
   packages [install|dump]              Install software packages without auto-upgrading everything
   system [macos|linux] [args]          Apply OS-level preferences
   media [args...]                      Run isolated scarif media server Ansible playbook

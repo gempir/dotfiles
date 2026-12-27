@@ -60,13 +60,3 @@ Subsequent runs across any terminal tab or window reuse the cached session witho
   ```sh
   dot secrets lock
   ```
-
-## Migrating Existing Ansible Vault Secrets
-
-Once logged in to `bw`, run:
-
-```sh
-dot secrets migrate-vault
-```
-
-After verifying `dot secrets status` and `dot media check`, you can remove `server/media/files/ssh/id_ed25519_ansible_gempir.vault` and `server/media/vars/vault.legacy.yml`.
