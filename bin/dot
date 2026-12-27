@@ -90,10 +90,12 @@ cmd_apply() {
     fi
 
     if [[ "$skip_skills" == "0" && ${#passthrough[@]} -eq 0 ]] && command -v npx >/dev/null 2>&1; then
-        echo ""
         echo "==> Syncing agent skills..."
         python3 "$REPO_ROOT/skills/sync.py" sync
     fi
+
+    echo ""
+    cmd_status
 }
 
 cmd_status() {
