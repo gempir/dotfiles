@@ -1,5 +1,5 @@
 {
-  "description": "Explicit allowlist of Chatterino settings.json dotted key paths owned by dotfiles. Everything else (accounts, popup window geometry, installed version, local state) stays owned by Chatterino.",
+  "description": "Chatterino settings.json dotted paths owned by dotfiles. Accounts, default hotkeys, window geometry, and version state stay owned by Chatterino.",
   "allowedKeys": [
     "appearance.currentFontFamily",
     "appearance.currentFontSize",
@@ -10,7 +10,6 @@
     "appearance.thumbnailSizeStream",
     "emotes",
     "filtering",
-    "hotkeys",
     "links",
     "misc.lockNotebookLayout"
   ]

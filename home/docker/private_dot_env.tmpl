@@ -1,0 +1,15 @@
+{{- $f := bitwardenFields "item" "dotfiles/media-server" -}}
+{{- $email := dig "email_user" "value" "" $f -}}
+{{- $pass := dig "email_password" "value" "" $f -}}
+{{- $cf := dig "cf_tunnel_token" "value" "" $f -}}
+{{- $obs := dig "mcp_obsidian_api_key" "value" "" $f -}}
+{{- $openai := dig "openai_api_key" "value" "" $f -}}
+{{- $anthropic := dig "anthropic_api_key" "value" "" $f -}}
+# Managed by chezmoi from Bitwarden item: dotfiles/media-server (0600)
+USER_ID={{ .chezmoi.uid }}
+GROUP_ID={{ .chezmoi.gid }}
+CF_TUNNEL_TOKEN={{ $cf }}
+MCP_OBSIDIAN_API_KEY={{ $obs }}
+OPENAI_API_KEY={{ $openai }}
+ANTHROPIC_API_KEY={{ $anthropic }}
+WATCHTOWER_NOTIFICATION_URL=smtp://{{ urlquery $email }}:{{ urlquery $pass }}@smtp.gmail.com:587/?from={{ urlquery $email }}&to={{ urlquery $email }}&subject=Watchtower%20Update%20-%20{{ urlquery .chezmoi.hostname }}

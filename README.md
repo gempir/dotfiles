@@ -1,57 +1,48 @@
 # Dotfiles
 
-Personal settings, agent skills, Bitwarden-backed secrets, machine setup, and the `scarif` media server — cleanly separated, with **two everyday commands** so there is nothing to memorize.
+Personal settings, Bitwarden-backed secrets, agent skills, and the `scarif` media Docker Compose stack — managed by [chezmoi](https://chezmoi.io/) on macOS and Linux with zero Homebrew or Ansible dependencies.
 
-## Everyday Workflow
-
-```sh
-# Pull & apply everything (handles Bitwarden login/unlock, missing vault items, dotfiles, and agent skills automatically)
-dot apply
-
-# Preview before applying (use --no-secrets or --no-skills to skip either)
-dot diff
-
-# Save app-side edits (Zed, Ghostty, Chatterino) and newly installed agent skills back to Git
-dot capture
-git diff
-```
-
-## Fresh Machine (macOS, Linux, Windows — No Homebrew Required)
+## Fresh Machine
 
 ```sh
-# macOS / Linux (local clone)
-./bootstrap.sh
-
-# macOS / Linux (fresh machine)
 curl -fsSL https://raw.githubusercontent.com/gempir/dotfiles/main/bootstrap.sh | bash
-
-# Windows (PowerShell)
-irm https://raw.githubusercontent.com/gempir/dotfiles/main/bootstrap.ps1 | iex
 ```
 
-`bootstrap` installs `chezmoi` + the native-arch Bitwarden CLI (`bw`) into `~/.local/bin`, picks your machine profile, logs you into Bitwarden if enabled, creates any missing `dotfiles/*` Secure Notes automatically, previews the diff, and applies dotfiles + agent skills.
+Or from a local clone: `./bootstrap.sh` (installs `chezmoi` + native-arch `bw` into `~/.local/bin`, links global `dot`, creates your profile, previews diff, and applies).
 
-## Separate, Explicit Operations
+## Everyday Commands
 
 ```sh
-dot packages install           # install missing Homebrew/Linux packages (never auto-upgrades)
-dot system macos --dry-run     # preview macOS defaults before applying
-dot media --check              # dry-run scarif media server Ansible playbook
-dot doctor                     # check tools, config, and broken symlinks
+dot apply    # unlock Bitwarden (cached 7d in Keychain), apply dotfiles, sync agent skills (+ docker compose on media profile)
+dot diff     # preview pending dotfiles & agent skill changes (--no-secrets / --no-skills available)
+dot status   # list managed dotfiles, skills, and repo state
+dot capture  # pull Zed, Ghostty, Chatterino, and newly installed agent skills back into Git
+dot macos    # apply modern macOS defaults (--dry-run / --with-sudo)
 ```
+
+## Profiles (`~/.config/chezmoi/chezmoi.toml`)
+
+- **`personal`**: personal macOS / Linux desktop
+- **`work`**: enables work Git identity (`~/.gitconfig-check24`), `MOEBEL_CODE`, `RUN_GITHOOKS`, and Jira branch prompt trimming
+- **`media`**: runs directly on the Mac Mini (`scarif`) — renders `~/docker/compose.yml` + `~/docker/.env` (`0600` from Bitwarden) and brings up the containers on `dot apply`
+- **`minimal`**: base shell/git/ssh only
+
+## Bitwarden Items (Secure Notes)
+
+- `dotfiles/shell-secrets`: Custom Fields -> `~/.config/zsh/secrets.zsh` (`0600`)
+- `dotfiles/ssh-ansible-gempir`: Notes -> `~/.ssh/id_ed25519_ansible_gempir` (`0600`)
+- `dotfiles/media-server`: Custom Fields (`email_user`, `email_password`, `cf_tunnel_token`, `mcp_obsidian_api_key`, optional `openai_api_key`, `anthropic_api_key`) -> `~/docker/.env` (`0600` on `media` profile)
+
+Session caching uses macOS Keychain / Linux `secret-tool` (default TTL 7 days via `DOT_BW_SESSION_TTL`). Clear anytime with `dot secrets lock`.
 
 ## Layout
 
 | Path | Responsibility |
 |---|---|
-| `bootstrap.sh` / `bootstrap.ps1` | Cross-platform bootstrap (macOS, Linux, Windows) into `~/.local/bin` |
-| `bin/dot` | Single entry point (`apply`, `diff`, `capture`, `packages`, `system`, `media`) |
-| `home/` | Personal dotfiles managed by [chezmoi](https://chezmoi.io/) (via `.chezmoiroot`) |
-| `apps/chatterino/` | Allowlist adapter for Chatterino preferences (never touches `accounts` or window state) |
+| `bootstrap.sh` | Standalone macOS/Linux installer (`chezmoi` + `bw` into `~/.local/bin`) |
+| `bin/dot` | Global CLI (`~/.local/bin/dot`) |
+| `home/` | Managed dotfiles (`.chezmoiroot`), including `home/docker/` for the `media` profile |
+| `apps/chatterino/` | Allowlist adapter for Chatterino preferences (accounts & default hotkeys stay local) |
 | `skills/` | Declarative agent skills manifest (`manifest.json`) synced via `npx skills` |
-| `secrets/` | Bitwarden CLI (`bw`) schema & auto-login/unlock helper |
-| `packages/` | Explicit install-only software lists (`Brewfile`, `Brewfile.work`, `linux.txt`) |
-| `system/` | Deliberate OS-level preferences (`system/macos/defaults.sh`, `system/linux/setup.sh`) |
-| `server/media/` | Isolated Ansible stack for the `scarif` media server |
-
-More details: [`docs/bootstrap.md`](docs/bootstrap.md), [`secrets/README.md`](secrets/README.md), [`skills/README.md`](skills/README.md).
+| `secrets/bw-helper.sh` | Bitwarden auto-login/unlock + OS Keychain session cache |
+| `system/macos/defaults.sh` | Minimal modern macOS defaults |

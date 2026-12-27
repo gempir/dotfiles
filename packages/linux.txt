@@ -1,9 +1,0 @@
-# Base Linux packages installed via `dot packages install`
-curl
-fontconfig
-git
-jq
-tmux
-tree
-xsel
-zsh

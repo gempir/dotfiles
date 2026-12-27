@@ -1,78 +1,38 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Resolve symlinks (e.g. ~/.local/bin/dot -> <repo>/bin/dot) portably across macOS & Linux
+# Resolve symlinks (~/.local/bin/dot -> <repo>/bin/dot) portably across macOS & Linux
 SOURCE="${BASH_SOURCE[0]}"
 while [[ -L "$SOURCE" ]]; do
     DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
     SOURCE="$(readlink "$SOURCE")"
     [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
 done
-SCRIPT_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
-REPO_ROOT="$(cd -P "$SCRIPT_DIR/.." && pwd)"
-
-# Ensure user-space binaries installed by bootstrap.sh are always found
-case ":$PATH:" in
-    *":$HOME/.local/bin:"*) ;;
-    *) export PATH="$HOME/.local/bin:$PATH" ;;
-esac
-
-ensure_global_link() {
-    local target="$HOME/.local/bin/dot"
-    local src="$REPO_ROOT/bin/dot"
-    if [[ ! -L "$target" || "$(readlink "$target")" != "$src" ]]; then
-        mkdir -p "$HOME/.local/bin"
-        ln -sf "$src" "$target"
-    fi
-}
+REPO_ROOT="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
 
 require_chezmoi() {
-    if ! command -v chezmoi >/dev/null 2>&1; then
-        echo "Error: 'chezmoi' is not installed." >&2
-        echo "Run '$REPO_ROOT/bootstrap.sh' to install chezmoi and Bitwarden CLI into ~/.local/bin." >&2
-        exit 1
-    fi
+    command -v chezmoi >/dev/null 2>&1 || { echo "Error: 'chezmoi' not installed. Run '$REPO_ROOT/bootstrap.sh'." >&2; exit 1; }
 }
 
-chezmoi_cmd() {
-    require_chezmoi
-    chezmoi --source "$REPO_ROOT" "$@"
-}
-
-bitwarden_enabled() {
+chezmoi_data_field() {
     [[ -f "$HOME/.config/chezmoi/chezmoi.toml" ]] || return 1
-    chezmoi --source "$REPO_ROOT" data 2>/dev/null | python3 -c '
-import json, sys
-data = json.load(sys.stdin)
-sys.exit(0 if data.get("secrets", {}).get("bitwarden") else 1)
-' 2>/dev/null
+    chezmoi --source "$REPO_ROOT" data 2>/dev/null | python3 -c "import json,sys; d=json.load(sys.stdin); cur=d
+for k in sys.argv[1].split('.'): cur=cur.get(k) if isinstance(cur,dict) else None
+print('true' if cur is True else '' if cur in (None, False) else cur)" "$1" 2>/dev/null
 }
 
-prepare_bitwarden_if_needed() {
-    local skip_secrets="$1"
-    [[ "$skip_secrets" == "1" ]] && return 0
-
-    if bitwarden_enabled; then
-        local session_export
-        session_export="$("$REPO_ROOT/secrets/bw-helper.sh" ensure-ready)"
-        if [[ -n "$session_export" ]]; then
-            eval "$session_export"
-        fi
+prepare_bw() {
+    if [[ "$(chezmoi_data_field secrets.bitwarden)" == "true" ]]; then
+        local out
+        out="$("$REPO_ROOT/secrets/bw-helper.sh" ensure-ready)"
+        [[ -n "$out" ]] && eval "$out"
     fi
-}
-
-cmd_init() {
-    require_chezmoi
-    ensure_global_link
-    chezmoi init --source "$REPO_ROOT" "$@"
 }
 
 cmd_diff() {
     require_chezmoi
-    local skip_secrets="0"
-    local skip_skills="0"
-    local passthrough=()
-
+    local skip_secrets="0" skip_skills="0" extra=() passthrough=()
     for arg in "$@"; do
         case "$arg" in
             --no-secrets) skip_secrets="1" ;;
@@ -81,23 +41,20 @@ cmd_diff() {
         esac
     done
 
-    local extra=()
     if [[ "$skip_secrets" == "1" ]]; then
         extra+=(--override-data '{"secrets":{"bitwarden":false}}')
     else
-        prepare_bitwarden_if_needed 0
+        prepare_bw
     fi
 
-    local diff_color="off"
-    [[ -t 1 ]] && diff_color="on"
-
+    local color="off"; [[ -t 1 ]] && color="on"
     echo "=== Dotfiles ==="
-    local diff_out
-    diff_out="$(chezmoi --source "$REPO_ROOT" --color="$diff_color" diff --no-pager ${extra[@]+"${extra[@]}"} ${passthrough[@]+"${passthrough[@]}"})"
-    if [[ -z "$diff_out" ]]; then
-        echo "All dotfiles are in sync (no pending changes)."
+    local out
+    out="$(chezmoi --source "$REPO_ROOT" --color="$color" diff --no-pager ${extra[@]+"${extra[@]}"} ${passthrough[@]+"${passthrough[@]}"})"
+    if [[ -z "$out" ]]; then
+        echo "All dotfiles are in sync."
     else
-        printf '%s\n' "$diff_out"
+        printf '%s\n' "$out"
     fi
 
     if [[ "$skip_skills" == "0" && ${#passthrough[@]} -eq 0 ]] && command -v npx >/dev/null 2>&1; then
@@ -109,11 +66,7 @@ cmd_diff() {
 
 cmd_apply() {
     require_chezmoi
-    ensure_global_link
-    local skip_secrets="0"
-    local skip_skills="0"
-    local passthrough=()
-
+    local skip_secrets="0" skip_skills="0" extra=() passthrough=()
     for arg in "$@"; do
         case "$arg" in
             --no-secrets) skip_secrets="1" ;;
@@ -122,14 +75,19 @@ cmd_apply() {
         esac
     done
 
-    local extra=()
     if [[ "$skip_secrets" == "1" ]]; then
         extra+=(--override-data '{"secrets":{"bitwarden":false}}')
     else
-        prepare_bitwarden_if_needed 0
+        prepare_bw
     fi
 
     chezmoi --source "$REPO_ROOT" apply ${extra[@]+"${extra[@]}"} ${passthrough[@]+"${passthrough[@]}"}
+
+    if [[ "$(chezmoi_data_field profile)" == "media" && -f "$HOME/docker/compose.yml" ]] && command -v docker >/dev/null 2>&1; then
+        echo ""
+        echo "==> Updating media Docker Compose stack..."
+        docker compose -f "$HOME/docker/compose.yml" up -d
+    fi
 
     if [[ "$skip_skills" == "0" && ${#passthrough[@]} -eq 0 ]] && command -v npx >/dev/null 2>&1; then
         echo ""
@@ -140,217 +98,82 @@ cmd_apply() {
 
 cmd_status() {
     require_chezmoi
-
-    local bw_data_override=()
-    local bw_note="disabled"
-    if bitwarden_enabled; then
-        # Never prompt during `dot status`: reuse cached keychain session if valid
-        local bw_cached_export=""
-        bw_cached_export="$(DOT_BW_NO_PROMPT=1 "$REPO_ROOT/secrets/bw-helper.sh" try-cached 2>/dev/null || true)"
-        if [[ -n "$bw_cached_export" ]]; then
-            eval "$bw_cached_export"
+    local bw_override=() bw_note="disabled"
+    if [[ "$(chezmoi_data_field secrets.bitwarden)" == "true" ]]; then
+        local cached
+        cached="$("$REPO_ROOT/secrets/bw-helper.sh" try-cached 2>/dev/null || true)"
+        if [[ -n "$cached" ]]; then
+            eval "$cached"
             bw_note="enabled (unlocked)"
         else
-            bw_data_override=(--override-data '{"secrets":{"bitwarden":false}}')
-            bw_note="enabled (locked — run 'dot apply' to unlock & check secrets)"
+            bw_override=(--override-data '{"secrets":{"bitwarden":false}}')
+            bw_note="enabled (locked — run 'dot apply' to unlock)"
         fi
     fi
 
-    local profile
-    profile="$(chezmoi --source "$REPO_ROOT" data 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("profile","unknown"))' 2>/dev/null || echo "unknown")"
-
-    echo "Profile   : $profile"
+    echo "Profile   : $(chezmoi_data_field profile || echo unknown)"
     echo "Bitwarden : $bw_note"
     echo ""
 
     local managed status_raw
-    managed="$(chezmoi --source "$REPO_ROOT" managed --include=files,symlinks ${bw_data_override[@]+"${bw_data_override[@]}"})"
-    status_raw="$(chezmoi --source "$REPO_ROOT" status ${bw_data_override[@]+"${bw_data_override[@]}"})"
-
+    managed="$(chezmoi --source "$REPO_ROOT" managed --include=files,symlinks ${bw_override[@]+"${bw_override[@]}"})"
+    status_raw="$(chezmoi --source "$REPO_ROOT" status ${bw_override[@]+"${bw_override[@]}"})"
     python3 - "$managed" "$status_raw" <<'PY'
 import sys
-
-managed = [line for line in sys.argv[1].splitlines() if line.strip()]
-changed = {}
-for line in sys.argv[2].splitlines():
-    if len(line) > 3:
-        code = line[:2].strip()
-        path = line[3:]
-        changed[path] = code
-
+managed = [l for l in sys.argv[1].splitlines() if l.strip()]
+changed = {l[3:]: l[:2].strip() for l in sys.argv[2].splitlines() if len(l) > 3}
 print(f"=== Managed Dotfiles ({len(managed)}) ===")
-for path in managed:
-    code = changed.get(path)
-    if code:
-        print(f"  [{code:<7}] ~/{path}")
-    else:
-        print(f"  [ok]      ~/{path}")
+for p in managed:
+    code = changed.get(p)
+    print(f"  [{code:<7}] ~/{p}" if code else f"  [ok]      ~/{p}")
 PY
 
     if command -v npx >/dev/null 2>&1; then
         echo ""
         echo "=== Agent Skills ==="
-        python3 "$REPO_ROOT/skills/sync.py" status | awk 'NR > 3'
+        python3 "$REPO_ROOT/skills/sync.py" status
     fi
 
+    local dirty
+    dirty="$(git -C "$REPO_ROOT" status --porcelain | wc -l | tr -d ' ')"
     echo ""
-    local dirty_count
-    dirty_count="$(git -C "$REPO_ROOT" status --porcelain | wc -l | tr -d ' ')"
-    if [[ "$dirty_count" == "0" ]]; then
-        echo "Repo ($REPO_ROOT): clean"
-    else
-        echo "Repo ($REPO_ROOT): $dirty_count uncommitted change(s) (run 'git status' to inspect)"
-    fi
+    [[ "$dirty" == "0" ]] && echo "Repo ($REPO_ROOT): clean" || echo "Repo ($REPO_ROOT): $dirty uncommitted change(s)"
 }
 
 cmd_capture() {
-    local target="${1:-all}"
-    case "$target" in
-        chatterino)
-            python3 "$REPO_ROOT/apps/chatterino/sync.py" capture
-            ;;
-        zed)
-            chezmoi_cmd re-add "$HOME/.config/zed/settings.json"
-            echo "Captured Zed settings.json"
-            ;;
-        skills)
-            python3 "$REPO_ROOT/skills/sync.py" capture
-            ;;
-        all)
-            if command -v chezmoi >/dev/null 2>&1; then
-                chezmoi_cmd re-add "$HOME/.config/zed/settings.json" 2>/dev/null || true
-                chezmoi_cmd re-add "$HOME/.config/ghostty/config" 2>/dev/null || true
-            fi
-            python3 "$REPO_ROOT/apps/chatterino/sync.py" capture || true
-            if command -v npx >/dev/null 2>&1; then
-                python3 "$REPO_ROOT/skills/sync.py" capture || true
-            fi
-            ;;
-        *)
-            echo "Unknown capture target: $target (expected: chatterino | zed | skills | all)" >&2
-            exit 2
-            ;;
-    esac
-
+    require_chezmoi
+    chezmoi --source "$REPO_ROOT" re-add "$HOME/.config/zed/settings.json" 2>/dev/null || true
+    chezmoi --source "$REPO_ROOT" re-add "$HOME/.config/ghostty/config" 2>/dev/null || true
+    python3 "$REPO_ROOT/apps/chatterino/sync.py" capture 2>/dev/null || true
+    command -v npx >/dev/null 2>&1 && python3 "$REPO_ROOT/skills/sync.py" capture || true
     echo ""
-    echo "=== Repo diff summary ==="
     git -C "$REPO_ROOT" status --short
-}
-
-cmd_system() {
-    local os_target="${1:-auto}"
-    if [[ "$os_target" == "auto" ]]; then
-        case "$(uname -s)" in
-            Darwin) os_target="macos" ;;
-            Linux)  os_target="linux" ;;
-            *)
-                echo "Unsupported OS for 'dot system': $(uname -s)" >&2
-                exit 1
-                ;;
-        esac
-    else
-        shift || true
-    fi
-
-    case "$os_target" in
-        macos) "$REPO_ROOT/system/macos/defaults.sh" "$@" ;;
-        linux) "$REPO_ROOT/system/linux/setup.sh" "$@" ;;
-        *)
-            echo "Unknown system target: $os_target (expected: macos | linux)" >&2
-            exit 2
-            ;;
-    esac
-}
-
-cmd_doctor() {
-    echo "Dotfiles repo: $REPO_ROOT"
-    echo ""
-    echo "Tools:"
-    for tool in chezmoi bw python3 jq npx git; do
-        if command -v "$tool" >/dev/null 2>&1; then
-            printf "  [ok]      %-10s (%s)\n" "$tool" "$(command -v "$tool")"
-        else
-            printf "  [missing] %-10s\n" "$tool"
-        fi
-    done
-
-    echo ""
-    echo "Chezmoi config:"
-    if [[ -f "$HOME/.config/chezmoi/chezmoi.toml" ]]; then
-        echo "  [ok]      $HOME/.config/chezmoi/chezmoi.toml"
-    else
-        echo "  [missing] $HOME/.config/chezmoi/chezmoi.toml (run 'dot init')"
-    fi
-
-    echo ""
-    echo "Checking common config paths for broken symlinks:"
-    local broken=0
-    local check_paths=(
-        "$HOME/.zshrc"
-        "$HOME/.gitconfig"
-        "$HOME/.tmux.conf"
-        "$HOME/.vimrc"
-        "$HOME/.config/ghostty/config"
-        "$HOME/.config/zed/settings.json"
-        "$HOME/.claude/settings.json"
-        "$HOME/.codex/config.toml"
-        "$HOME/.config/opencode/opencode.json"
-    )
-    for p in "${check_paths[@]}"; do
-        if [[ -L "$p" && ! -e "$p" ]]; then
-            echo "  [broken]  $p -> $(readlink "$p")"
-            broken=$((broken + 1))
-        fi
-    done
-    if [[ "$broken" == "0" ]]; then
-        echo "  [ok]      No broken symlinks found."
-    fi
-}
-
-usage() {
-    cat <<'EOF'
-Usage: dot <command> [args...]
-
-Everyday commands (these handle Bitwarden login/unlock & skills automatically):
-  apply [--no-secrets] [--no-skills]   Apply dotfiles, Bitwarden secrets, and agent skills
-  diff  [--no-secrets] [--no-skills]   Preview pending dotfiles & agent skill changes
-  capture [chatterino|zed|skills|all]  Import app & skill changes back into the repo
-
-Setup & utilities:
-  bootstrap [args...]                  Install chezmoi + bw into ~/.local/bin and set up this machine
-  init [args...]                       Initialize or reconfigure ~/.config/chezmoi/chezmoi.toml
-  re-add [paths...]                    Import edited live dotfiles back into the repo
-  status                               Show chezmoi status and git status
-  skills <subcmd>                      Agent skills (status | sync | capture | check | update)
-  secrets <subcmd>                     Bitwarden secrets (status | unlock | lock | diff | apply)
-  packages [install|dump]              Install software packages without auto-upgrading everything
-  system [macos|linux] [args]          Apply OS-level preferences
-  media [args...]                      Run isolated scarif media server Ansible playbook
-  doctor                               Check installed tools, chezmoi state, and broken symlinks
-EOF
 }
 
 CMD="${1:-}"
 shift || true
-
 case "$CMD" in
-    bootstrap) "$REPO_ROOT/bootstrap.sh" "$@" ;;
-    init)      cmd_init "$@" ;;
-    diff)      cmd_diff "$@" ;;
-    apply)     cmd_apply "$@" ;;
-    re-add)    chezmoi_cmd re-add "$@" ;;
-    status)    cmd_status ;;
-    capture)   cmd_capture "$@" ;;
-    skills)    python3 "$REPO_ROOT/skills/sync.py" "$@" ;;
-    secrets)   "$REPO_ROOT/secrets/bw-helper.sh" "$@" ;;
-    packages)  "$REPO_ROOT/packages/install.sh" "$@" ;;
-    system)    cmd_system "$@" ;;
-    media)     "$REPO_ROOT/server/media/run.sh" "$@" ;;
-    doctor)    cmd_doctor ;;
-    -h|--help|"") usage ;;
-    *)
-        echo "Unknown command: $CMD" >&2
-        usage >&2
-        exit 2
+    apply)   cmd_apply "$@" ;;
+    diff)    cmd_diff "$@" ;;
+    status)  cmd_status ;;
+    capture) cmd_capture ;;
+    init)    require_chezmoi; chezmoi init --source "$REPO_ROOT" "$@" ;;
+    skills)  python3 "$REPO_ROOT/skills/sync.py" "$@" ;;
+    secrets) "$REPO_ROOT/secrets/bw-helper.sh" "$@" ;;
+    macos)   "$REPO_ROOT/system/macos/defaults.sh" "$@" ;;
+    -h|--help|"")
+        cat <<'EOF'
+Usage: dot <command>
+
+  apply [--no-secrets] [--no-skills]   Apply dotfiles, Bitwarden secrets, skills (+ media stack)
+  diff  [--no-secrets] [--no-skills]   Preview pending changes
+  status                               List managed dotfiles, skills, and repo state
+  capture                              Import Zed, Ghostty, Chatterino, and skill changes to Git
+  secrets <status|lock>                Inspect Bitwarden cache or lock vault
+  skills <status|sync|capture|update>  Manage agent skills directly
+  macos [--dry-run] [--with-sudo]      Apply macOS defaults
+  init                                 Reconfigure machine profile
+EOF
         ;;
+    *) echo "Unknown command: $CMD (run 'dot --help')" >&2; exit 2 ;;
 esac

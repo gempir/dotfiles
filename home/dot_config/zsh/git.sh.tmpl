@@ -7,15 +7,17 @@ function git_prompt() {
     return
   fi
 
-  name=""
   branch=$(echo $branch | awk 'BEGIN{FS="/"} {print $NF}')
+{{- if eq .profile "work" }}
   if [[ $branch == *"SHOP"* ]]; then
     name="${branch:5}"
   else
     name="${branch}"
   fi
+{{- else }}
+  name="${branch}"
+{{- end }}
 
-  # Truncate branch name to a maximum of 20 characters
   if [ ${#name} -gt 15 ]; then
     name="${name:0:15}»"
   fi
@@ -27,7 +29,6 @@ function git_prompt() {
   fi
 }
 
-# Check if main exists and use instead of master
 function git_main_branch() {
   command git rev-parse --git-dir &>/dev/null || return
   local ref
@@ -40,7 +41,6 @@ function git_main_branch() {
   echo master
 }
 
-# Check for develop and similarly named branches
 function git_develop_branch() {
   command git rev-parse --git-dir &>/dev/null || return
   local branch
@@ -59,9 +59,7 @@ if ! type "pbcopy" >/dev/null; then
 fi
 
 alias g='git'
-
-alias cb="git symbolic-ref --short HEAD | pbcopy" # copy current branch name into clipboard
-
+alias cb="git symbolic-ref --short HEAD | pbcopy"
 alias ga='git add'
 alias gaa='git add --all'
 alias gb='git symbolic-ref --short HEAD'

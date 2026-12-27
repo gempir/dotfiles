@@ -1,0 +1,54 @@
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    command: tunnel --no-autoupdate run --token ${CF_TUNNEL_TOKEN}
+    restart: unless-stopped
+
+  jdownloader:
+    image: jlesage/jdownloader-2:latest
+    container_name: jdownloader
+    ports:
+      - "5800:5800"
+    environment:
+      - USER_ID=${USER_ID:-501}
+      - GROUP_ID=${GROUP_ID:-20}
+      - TZ=Europe/Berlin
+    volumes:
+      - ./jdownloader/config:/config:rw
+      - /Volumes/Terramaster/Downloads:/output:rw
+    restart: unless-stopped
+
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:latest
+    container_name: openwebui
+    ports:
+      - "8080:8080"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - TZ=Europe/Berlin
+    volumes:
+      - ./openwebui/config:/app/backend/data
+    restart: unless-stopped
+
+  mcp-obsidian:
+    image: ghcr.io/astral-sh/uv:debian-slim
+    container_name: mcp-obsidian
+    network_mode: host
+    command: uvx mcpo --env OBSIDIAN_API_KEY=${MCP_OBSIDIAN_API_KEY} --env OBSIDIAN_HOST=http://127.0.0.1:27124 --host 0.0.0.0 --port 8000 -- uvx mcp-obsidian
+    environment:
+      - TZ=Europe/Berlin
+    restart: unless-stopped
+
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: watchtower
+    volumes:
+      - ${HOME}/.orbstack/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_SCHEDULE=0 0 18 * * *
+      - WATCHTOWER_NOTIFICATIONS=shoutrrr
+      - WATCHTOWER_NOTIFICATION_URL=${WATCHTOWER_NOTIFICATION_URL}
+    restart: unless-stopped

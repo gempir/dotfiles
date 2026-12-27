@@ -1,8 +1,8 @@
-{{- $profile := promptChoiceOnce . "profile" "Machine profile" (list "personal" "work" "minimal") "personal" -}}
+{{- $profile := promptChoiceOnce . "profile" "Machine profile" (list "personal" "work" "media" "minimal") "personal" -}}
 {{- $gitName := promptStringOnce . "git.name" "Git user name" "gempir" -}}
 {{- $gitEmail := promptStringOnce . "git.email" "Git user email" "gempir.dev@gmail.com" -}}
-{{- $useBitwarden := promptBoolOnce . "secrets.bitwarden" "Sync secrets via Bitwarden CLI (bw) on this machine" false -}}
-{{- $enableChatterino := promptBoolOnce . "apps.chatterino" "Manage Chatterino settings on this machine" (ne $profile "minimal") -}}
+{{- $useBitwarden := promptBoolOnce . "secrets.bitwarden" "Sync secrets via Bitwarden CLI (bw) on this machine" (eq $profile "media") -}}
+{{- $enableChatterino := promptBoolOnce . "apps.chatterino" "Manage Chatterino settings on this machine" (or (eq $profile "personal") (eq $profile "work")) -}}
 
 [data]
     profile = {{ $profile | quote }}

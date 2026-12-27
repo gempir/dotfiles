@@ -3,9 +3,3 @@ __pycache__/
 *.pyc
 .venv/
 .vaultpass
-collections/
-server/media/.venv/
-server/media/.vaultpass
-server/media/collections/
-server/media/files/ssh/id_ed25519_ansible_gempir
-home/dot_local/share/fonts/.uuid
