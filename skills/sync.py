@@ -17,6 +17,7 @@ USE_COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 GREEN = "\033[32m" if USE_COLOR else ""
 YELLOW = "\033[33m" if USE_COLOR else ""
 RED = "\033[31m" if USE_COLOR else ""
+MAGENTA = "\033[35m" if USE_COLOR else ""
 RESET = "\033[0m" if USE_COLOR else ""
 
 
@@ -72,7 +73,7 @@ def print_status(synced_names: set[str] | None = None) -> int:
     for name in sorted(set(installed) - set(desired)):
         src = installed[name].get("source")
         tag = f"source: {src} — run 'dotf capture'" if src else "untracked"
-        print(f"  {badge('extra', YELLOW)} {name}  ({tag})")
+        print(f"  {badge('extra', MAGENTA)} {name}  ({tag})")
     return 0
 
 
