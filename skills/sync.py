@@ -71,7 +71,7 @@ def print_status(synced_names: set[str] | None = None) -> int:
 
     for name in sorted(set(installed) - set(desired)):
         src = installed[name].get("source")
-        tag = f"source: {src} — run 'dot capture'" if src else "untracked"
+        tag = f"source: {src} — run 'dotf capture'" if src else "untracked"
         print(f"  {badge('extra', YELLOW)} {name}  ({tag})")
     return 0
 

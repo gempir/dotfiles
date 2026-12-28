@@ -94,22 +94,22 @@ if [[ "$INSTALL_BW" == "1" ]] && ! { command -v bw >/dev/null 2>&1 && bw --versi
     fi
 fi
 
-# 5. Link global `dot`, init profile, preview diff, and apply
-run ln -sf "$DOTFILES_DIR/bin/dot" "$LOCAL_BIN/dot"
+# 5. Link global `dotf`, init profile, preview diff, and apply
+run ln -sf "$DOTFILES_DIR/bin/dotf" "$LOCAL_BIN/dotf"
 if [[ "$DRY_RUN" == "1" ]]; then
-    echo "[dry-run] dot init && dot diff"
+    echo "[dry-run] dotf init && dotf diff"
     exit 0
 fi
 
 if [[ ! -f "$HOME/.config/chezmoi/chezmoi.toml" ]]; then
-    if [[ -t 0 ]]; then "$DOTFILES_DIR/bin/dot" init; else "$DOTFILES_DIR/bin/dot" init --promptDefaults; fi
+    if [[ -t 0 ]]; then "$DOTFILES_DIR/bin/dotf" init; else "$DOTFILES_DIR/bin/dotf" init --promptDefaults; fi
 fi
 
-"$DOTFILES_DIR/bin/dot" diff || true
+"$DOTFILES_DIR/bin/dotf" diff || true
 if [[ "$APPLY" == "1" ]]; then
-    "$DOTFILES_DIR/bin/dot" apply
+    "$DOTFILES_DIR/bin/dotf" apply
 elif [[ -t 0 ]]; then
     printf '\nApply now? [y/N] '; read -r reply
-    [[ "$reply" =~ ^[Yy]$ ]] && "$DOTFILES_DIR/bin/dot" apply
+    [[ "$reply" =~ ^[Yy]$ ]] && "$DOTFILES_DIR/bin/dotf" apply
 fi
 log "Done."

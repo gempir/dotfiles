@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Resolve symlinks (~/.local/bin/dot -> <repo>/bin/dot) portably across macOS & Linux
+# Resolve symlinks (~/.local/bin/dotf -> <repo>/bin/dotf) portably across macOS & Linux
 SOURCE="${BASH_SOURCE[0]}"
 while [[ -L "$SOURCE" ]]; do
     DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
@@ -202,7 +202,7 @@ cmd_status() {
             bw_note="${C_GREEN}enabled (unlocked)${C_RESET}"
         else
             bw_override=(--override-data '{"secrets":{"bitwarden":false}}')
-            bw_note="${C_YELLOW}enabled (locked — run 'dot apply' to unlock)${C_RESET}"
+            bw_note="${C_YELLOW}enabled (locked — run 'dotf apply' to unlock)${C_RESET}"
         fi
     fi
 
@@ -266,7 +266,7 @@ case "$CMD" in
     macos)   "$REPO_ROOT/system/macos/defaults.sh" "$@" ;;
     -h|--help|"")
         cat <<'EOF'
-Usage: dot <command>
+Usage: dotf <command>
 
   apply [--no-secrets] [--no-skills]   Apply dotfiles, Bitwarden secrets, skills (+ media stack)
   diff  [--no-secrets] [--no-skills]   Preview pending changes
@@ -278,5 +278,5 @@ Usage: dot <command>
   init                                 Reconfigure machine profile
 EOF
         ;;
-    *) err "Unknown command: $CMD (run 'dot --help')"; exit 2 ;;
+    *) err "Unknown command: $CMD (run 'dotf --help')"; exit 2 ;;
 esac
